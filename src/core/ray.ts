@@ -187,3 +187,15 @@ export function stepRayGrid(
 
   return { ray: { ...cur, pos: target, dir, alive, prismsHit }, events };
 }
+
+// Spawn a forked branch from a splitter prism event.
+export function spawnFork(prism: Prism, dirs: Dir[], speed: number): RayState {
+  const dir = dirs[1] ?? dirs[0];
+  return {
+    pos: { x: prism.x + 0.5, y: prism.y + 0.5 },
+    dir,
+    speed,
+    alive: true,
+    prismsHit: 0,
+  };
+}

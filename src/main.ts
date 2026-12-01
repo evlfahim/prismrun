@@ -1,7 +1,7 @@
 import './style.css'
 import { generateLevel, levelSpeed } from './core/level'
-import { createRay, stepRayGrid, type Dir } from './core/ray'
-import { createScore, updateScore } from './core/score'
+import { createRay, stepRayGrid, spawnFork, type Dir, type RayState } from './core/ray'
+import { createScore, updateScore, applyBranchEvents } from './core/score'
 import { parseHashSeed, formatHashSeed } from './core/seed'
 import { Renderer } from './render/renderer'
 
@@ -27,6 +27,7 @@ let speed = levelSpeed(levelIndex)
 let ray = createRay(level.start.x, level.start.y, 'right', speed)
 let score = createScore()
 let trail: { x: number; y: number }[] = [{ ...ray.pos }]
+let branches: { ray: RayState; trail: { x: number; y: number }[] }[] = []
 let time = 0
 let last = performance.now()
 let running = true
@@ -80,6 +81,7 @@ function reset() {
   ray = createRay(level.start.x, level.start.y, 'right', speed)
   score = createScore()
   trail = [{ ...ray.pos }]
+  branches = []
   running = true
   paused = false
   gameOver = false
@@ -171,6 +173,35 @@ function frame(now: number) {
       score = updateScore(score, ray, prev, events)
       trail.push({ ...ray.pos })
       if (trail.length > 400) trail.shift()
+      // spawn forked branches from splitter events
+      for (const e of events) {
+        if (e.type === 'prism' && e.prism.kind === 'splitter') {
+          const branch = spawnFork(e.prism, e.dirs, speed)
+          branches.push({ ray: branch, trail: [{ ...branch.pos }] })
+        }
+      }
+      // step branches
+      const surviving: typeof branches = []
+      for (const b of branches) {
+        const bPrev = { ...b.ray.pos }
+        const { ray: bNext, events: bEvents } = stepRayGrid(b.ray, level, dt)
+        const bDist = Math.hypot(bNext.pos.x - bPrev.x, bNext.pos.y - bPrev.y)
+        const bPrisms = bEvents.filter((e) => e.type === 'prism').length
+        const bGoal = bEvents.some((e) => e.type === 'goal')
+        score = applyBranchEvents(score, bDist, bPrisms, bGoal)
+        b.ray = bNext
+        b.trail.push({ ...b.ray.pos })
+        if (b.trail.length > 400) b.trail.shift()
+        if (b.ray.alive) surviving.push(b)
+        // forked branches can also fork further
+        for (const e of bEvents) {
+          if (e.type === 'prism' && e.prism.kind === 'splitter') {
+            const nb = spawnFork(e.prism, e.dirs, speed)
+            surviving.push({ ray: nb, trail: [{ ...nb.pos }] })
+          }
+        }
+      }
+      branches = surviving
       if (!ray.alive) {
         running = false
         gameOver = true
@@ -183,7 +214,7 @@ function frame(now: number) {
       }
     }
   }
-  renderer.render({ level, ray, trail, score, levelIndex, speed, time })
+  renderer.render({ level, ray, trail, branches, score, levelIndex, speed, time })
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)

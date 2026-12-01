@@ -120,3 +120,14 @@ describe('scoring (extended)', () => {
     expect(s.total).toBe(Math.floor(3 * 2) + 1 * 10 * s.multiplier);
   });
 });
+
+import { applyBranchEvents } from '../src/core/score';
+describe('applyBranchEvents', () => {
+  it('adds branch distance and prisms, and goal bonus', () => {
+    let s = createScore();
+    s = applyBranchEvents(s, 2, 1, true);
+    expect(s.distance).toBeCloseTo(2);
+    expect(s.prismsCleared).toBe(1);
+    expect(s.total).toBeGreaterThan(0);
+  });
+});

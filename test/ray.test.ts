@@ -169,3 +169,14 @@ describe('ray bending rules (extended)', () => {
     expect(next.dir).toBe('down');
   });
 });
+
+import { spawnFork } from '../src/core/ray';
+describe('spawnFork', () => {
+  it('spawns a branch at the prism center with the perpendicular direction', () => {
+    const p = { id: 's', kind: 'splitter' as const, x: 2, y: 3 };
+    const b = spawnFork(p, ['right', 'down'], 4);
+    expect(b.pos).toEqual({ x: 2.5, y: 3.5 });
+    expect(b.dir).toBe('down');
+    expect(b.alive).toBe(true);
+  });
+});

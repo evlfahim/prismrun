@@ -90,3 +90,21 @@ export function distanceToGoal(ray: RayState, level: Level): number {
   const cell = cellOf(ray.pos);
   return Math.hypot(level.goal.x - cell.x, level.goal.y - cell.y);
 }
+
+// Apply branch-beam events to the score (prisms cleared + distance).
+export function applyBranchEvents(
+  score: ScoreState,
+  dist: number,
+  prismEvents: number,
+  reachedGoal: boolean,
+): ScoreState {
+  if (score.failed || score.finished) return score;
+  const streak = score.streak + prismEvents;
+  const bestStreak = Math.max(score.bestStreak, streak);
+  const multiplier = multiplierFor(streak);
+  const distance = score.distance + dist;
+  const prismsCleared = score.prismsCleared + prismEvents;
+  const goalBonus = reachedGoal ? 50 : 0;
+  const total = Math.floor(distance * 2) + prismsCleared * 10 * multiplier + goalBonus;
+  return { ...score, distance, prismsCleared, streak, bestStreak, multiplier, total };
+}

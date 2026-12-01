@@ -1,12 +1,15 @@
 // Canvas 2D renderer for PrismRun. DOM-dependent (canvas), but kept separate
 // from the framework-free core in src/core.
 import type { Level, RayState, Vec2 } from '../core/ray';
+
+export interface Branch { ray: RayState; trail: Vec2[] }
 import type { ScoreState } from '../core/score';
 
 export interface RenderState {
   level: Level;
   ray: RayState;
   trail: Vec2[];
+  branches?: Branch[];
   score: ScoreState;
   levelIndex: number;
   speed: number;
@@ -62,6 +65,7 @@ export class Renderer {
     this.drawPrisms(s.level, s.time);
     this.drawTrail(s.trail);
     this.drawRay(s.ray, s.time);
+    if (s.branches) for (const b of s.branches) { this.drawBranchTrail(b.trail); this.drawBranchRay(b.ray, s.time); }
     this.drawHud(s, w);
   }
 
@@ -210,6 +214,40 @@ export class Renderer {
     ctx.fillStyle = grad;
     ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#fffbe8';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+  }
+
+  private drawBranchTrail(trail: Vec2[]) {
+    if (trail.length < 2) return;
+    const ctx = this.ctx;
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (let i = 1; i < trail.length; i++) {
+      const t = i / trail.length;
+      ctx.strokeStyle = `rgba(160, 220, 255, ${t * 0.7})`;
+      ctx.lineWidth = 1 + t * (this.cell * 0.12);
+      ctx.shadowColor = '#7dd3fc';
+      ctx.shadowBlur = 5 * t;
+      ctx.beginPath();
+      ctx.moveTo(this.cx(trail[i - 1].x), this.cy(trail[i - 1].y));
+      ctx.lineTo(this.cx(trail[i].x), this.cy(trail[i].y));
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  private drawBranchRay(ray: RayState, time: number) {
+    if (!ray.alive) return;
+    const ctx = this.ctx;
+    const x = this.cx(ray.pos.x), y = this.cy(ray.pos.y);
+    const r = this.cell * 0.16 * (1 + 0.12 * Math.sin(time * 8));
+    const grad = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
+    grad.addColorStop(0, 'rgba(220,245,255,1)');
+    grad.addColorStop(0.4, 'rgba(125,211,252,0.8)');
+    grad.addColorStop(1, 'rgba(125,211,252,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath(); ctx.arc(x, y, r * 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e0f2fe';
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
 
