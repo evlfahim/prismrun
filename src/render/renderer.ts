@@ -63,9 +63,9 @@ export class Renderer {
     this.drawGoal(s.level);
     this.drawWalls(s.level);
     this.drawPrisms(s.level, s.time);
-    this.drawTrail(s.trail);
+    this.drawTrail(s.trail, s.ray.width ?? 1);
     this.drawRay(s.ray, s.time);
-    if (s.branches) for (const b of s.branches) { this.drawBranchTrail(b.trail); this.drawBranchRay(b.ray, s.time); }
+    if (s.branches) for (const b of s.branches) { this.drawBranchTrail(b.trail, b.ray.width ?? 1); this.drawBranchRay(b.ray, s.time); }
     this.drawHud(s, w);
   }
 
@@ -182,7 +182,7 @@ export class Renderer {
     }
   }
 
-  private drawTrail(trail: Vec2[]) {
+  private drawTrail(trail: Vec2[], width = 1) {
     if (trail.length < 2) return;
     const ctx = this.ctx;
     ctx.save();
@@ -191,7 +191,7 @@ export class Renderer {
     for (let i = 1; i < trail.length; i++) {
       const t = i / trail.length;
       ctx.strokeStyle = `rgba(255, 240, 160, ${t * 0.85})`;
-      ctx.lineWidth = 1 + t * (this.cell * 0.16);
+      ctx.lineWidth = (1 + t * (this.cell * 0.16)) * width;
       ctx.shadowColor = '#ffe08a';
       ctx.shadowBlur = 6 * t;
       ctx.beginPath();
@@ -206,7 +206,8 @@ export class Renderer {
     if (!ray.alive) return;
     const ctx = this.ctx;
     const x = this.cx(ray.pos.x), y = this.cy(ray.pos.y);
-    const r = this.cell * 0.22 * (1 + 0.12 * Math.sin(time * 8));
+    const w = ray.width ?? 1;
+    const r = this.cell * 0.22 * w * (1 + 0.12 * Math.sin(time * 8));
     const grad = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
     grad.addColorStop(0, 'rgba(255,255,220,1)');
     grad.addColorStop(0.35, 'rgba(255,220,120,0.85)');
@@ -217,7 +218,7 @@ export class Renderer {
     ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
   }
 
-  private drawBranchTrail(trail: Vec2[]) {
+  private drawBranchTrail(trail: Vec2[], width = 1) {
     if (trail.length < 2) return;
     const ctx = this.ctx;
     ctx.save();
@@ -225,7 +226,7 @@ export class Renderer {
     for (let i = 1; i < trail.length; i++) {
       const t = i / trail.length;
       ctx.strokeStyle = `rgba(160, 220, 255, ${t * 0.7})`;
-      ctx.lineWidth = 1 + t * (this.cell * 0.12);
+      ctx.lineWidth = (1 + t * (this.cell * 0.12)) * width;
       ctx.shadowColor = '#7dd3fc';
       ctx.shadowBlur = 5 * t;
       ctx.beginPath();
@@ -240,7 +241,8 @@ export class Renderer {
     if (!ray.alive) return;
     const ctx = this.ctx;
     const x = this.cx(ray.pos.x), y = this.cy(ray.pos.y);
-    const r = this.cell * 0.16 * (1 + 0.12 * Math.sin(time * 8));
+    const w = ray.width ?? 1;
+    const r = this.cell * 0.16 * w * (1 + 0.12 * Math.sin(time * 8));
     const grad = ctx.createRadialGradient(x, y, 0, x, y, r * 3);
     grad.addColorStop(0, 'rgba(220,245,255,1)');
     grad.addColorStop(0.4, 'rgba(125,211,252,0.8)');

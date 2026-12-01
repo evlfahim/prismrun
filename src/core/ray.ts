@@ -37,6 +37,8 @@ export interface RayState {
   alive: boolean;
   // number of prisms hit (cleared)
   prismsHit: number;
+  // beam width multiplier (1 = normal; lens focuses below 1)
+  width: number;
 }
 
 export type RayEvent =
@@ -46,7 +48,7 @@ export type RayEvent =
   | { type: 'out'; cell: Vec2 };
 
 export function createRay(x: number, y: number, dir: Dir, speed = 4): RayState {
-  return { pos: { x: x + 0.5, y: y + 0.5 }, dir, speed, alive: true, prismsHit: 0 };
+  return { pos: { x: x + 0.5, y: y + 0.5 }, dir, speed, alive: true, prismsHit: 0, width: 1 };
 }
 
 export function cellKey(x: number, y: number): string {
@@ -84,6 +86,12 @@ export function bendDir(dir: Dir, prism: Prism): Dir[] {
     case 'splitter':
       return [dir, perpendicular(dir)];
   }
+}
+
+// Lens effect: focus the beam (narrow width) and boost speed.
+export function lensEffect(prism: Prism): { width: number; speed: number } | null {
+  if (prism.kind !== 'lens') return null;
+  return { width: 0.55, speed: 1.3 };
 }
 
 export function perpendicular(dir: Dir): Dir {
@@ -144,23 +152,28 @@ export function stepRayGrid(
     if (cell.x < 0 || cell.y < 0 || cell.x >= level.width || cell.y >= level.height) {
       alive = false;
       events.push({ type: 'out', cell: { ...cell } });
-      return { ray: { ...cur, pos, dir, alive, prismsHit }, events };
+      return { ray: { ...cur, pos, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
     }
     if (wallSet.has(key)) {
       alive = false;
       events.push({ type: 'wall', cell: { ...cell } });
-      return { ray: { ...cur, pos, dir, alive, prismsHit }, events };
+      return { ray: { ...cur, pos, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
     }
     if (cell.x === level.goal.x && cell.y === level.goal.y) {
       alive = false;
       events.push({ type: 'goal', cell: { ...cell } });
-      return { ray: { ...cur, pos, dir, alive, prismsHit }, events };
+      return { ray: { ...cur, pos, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
     }
     const prism = prismMap.get(key);
     if (prism) {
       const dirs = bendDir(dir, prism);
       events.push({ type: 'prism', prism, dirs });
       prismsHit++;
+      const fx = lensEffect(prism);
+      if (fx) {
+        cur.width = (cur.width ?? 1) * fx.width;
+        cur.speed = cur.speed * fx.speed;
+      }
       // bend the ray: snap to cell center and change direction
       pos = { x: cell.x + 0.5, y: cell.y + 0.5 };
       dir = dirs[0];
@@ -181,15 +194,15 @@ export function stepRayGrid(
         alive = false;
         events.push({ type: 'goal', cell: { ...end } });
       }
-      return { ray: { ...cur, pos, dir, alive, prismsHit }, events };
+      return { ray: { ...cur, pos, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
     }
   }
 
-  return { ray: { ...cur, pos: target, dir, alive, prismsHit }, events };
+  return { ray: { ...cur, pos: target, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
 }
 
 // Spawn a forked branch from a splitter prism event.
-export function spawnFork(prism: Prism, dirs: Dir[], speed: number): RayState {
+export function spawnFork(prism: Prism, dirs: Dir[], speed: number, width = 1): RayState {
   const dir = dirs[1] ?? dirs[0];
   return {
     pos: { x: prism.x + 0.5, y: prism.y + 0.5 },
@@ -197,5 +210,6 @@ export function spawnFork(prism: Prism, dirs: Dir[], speed: number): RayState {
     speed,
     alive: true,
     prismsHit: 0,
+    width,
   };
 }

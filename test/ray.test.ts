@@ -180,3 +180,16 @@ describe('spawnFork', () => {
     expect(b.alive).toBe(true);
   });
 });
+
+describe('lens effect', () => {
+  it('lens focuses beam width and boosts speed', () => {
+    const lvl: Level = {
+      width: 10, height: 10, start: { x: 0, y: 0 }, goal: { x: 9, y: 0 },
+      prisms: [{ id: 'l', kind: 'lens', x: 3, y: 0 }], walls: [],
+    };
+    const ray = cr(0, 0, 'right', 4);
+    const { ray: next } = stepRayGrid(ray, lvl, 0.75);
+    expect(next.width).toBeCloseTo(0.55);
+    expect(next.speed).toBeCloseTo(4 * 1.3);
+  });
+});

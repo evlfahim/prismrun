@@ -39,6 +39,6 @@ Core engine (ray simulation, level generation, scoring) lives in a framework-fre
 - [x] 11. Write unit tests for ray bending, level gen determinism, and scoring
 - [x] 12. Add README: how to run locally, how to play, and how to wrap the core as a plugin
 - [x] 13. Simulate and render the forked beam from splitter prisms (track both branches, score/fail both)
-- [ ] 14. Give lens prisms a real effect (focus/widen beam width or speed change) in bendDir/stepRayGrid
+- [x] 14. Give lens prisms a real effect (focus/widen beam width or speed change) in bendDir/stepRayGrid
 - [ ] 15. Fix stepRayGrid to check the starting cell and re-check prisms along the post-bend segment
 - [ ] 16. Make streak multiplier apply per-prism (e.g., streak-scaled points per cleared prism) and add a steering hint/onboarding for level 1

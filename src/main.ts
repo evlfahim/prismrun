@@ -176,7 +176,7 @@ function frame(now: number) {
       // spawn forked branches from splitter events
       for (const e of events) {
         if (e.type === 'prism' && e.prism.kind === 'splitter') {
-          const branch = spawnFork(e.prism, e.dirs, speed)
+          const branch = spawnFork(e.prism, e.dirs, speed, ray.width ?? 1)
           branches.push({ ray: branch, trail: [{ ...branch.pos }] })
         }
       }
@@ -196,7 +196,7 @@ function frame(now: number) {
         // forked branches can also fork further
         for (const e of bEvents) {
           if (e.type === 'prism' && e.prism.kind === 'splitter') {
-            const nb = spawnFork(e.prism, e.dirs, speed)
+            const nb = spawnFork(e.prism, e.dirs, speed, b.ray.width ?? 1)
             surviving.push({ ray: nb, trail: [{ ...nb.pos }] })
           }
         }
