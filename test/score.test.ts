@@ -131,3 +131,23 @@ describe('applyBranchEvents', () => {
     expect(s.total).toBeGreaterThan(0);
   });
 });
+
+describe('per-prism streak scaling', () => {
+  it('each prism in a batch is scored at its own streak', () => {
+    let s = createScore();
+    const ray = createRay(0, 0, 'right');
+    const moved = { ...ray, pos: { x: ray.pos.x + 1, y: ray.pos.y } };
+    s = updateScore(s, moved, { ...ray.pos }, [{ type: 'prism' }, { type: 'prism' }, { type: 'prism' }]);
+    // streaks 0,1,2 → 10+10+10 = 30 (multiplier 1 each)
+    expect(s.prismPoints).toBe(30);
+    expect(s.total).toBe(Math.floor(1 * 2) + 30);
+  });
+
+  it('streak 5+ scales per-prism points', () => {
+    let s = createScore();
+    s.streak = 5;
+    const ray = createRay(0, 0, 'right');
+    s = updateScore(s, ray, { ...ray.pos }, [{ type: 'prism' }]);
+    expect(s.prismPoints).toBe(20); // scoreForPrism(5) = 10*2
+  });
+});

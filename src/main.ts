@@ -33,6 +33,17 @@ let last = performance.now()
 let running = true
 let paused = false
 let gameOver = false
+let hasSteered = false
+refreshHint()
+
+const ONBOARD_HINT = 'Level 1: use ← → ↑ ↓ (or swipe) to steer the beam — reach the goal!'
+const DEFAULT_HINT = '← → ↑ ↓ steer · R restart · N next level · P pause'
+
+function refreshHint() {
+  if (gameOver) return
+  if (levelIndex === 1 && !hasSteered) hint.textContent = ONBOARD_HINT
+  else hint.textContent = DEFAULT_HINT
+}
 
 function hideOverlay() {
   overlay.classList.add('hidden')
@@ -86,7 +97,8 @@ function reset() {
   paused = false
   gameOver = false
   hideOverlay()
-  hint.textContent = '← → ↑ ↓ steer · R restart · N next level · P pause'
+  hasSteered = false
+  refreshHint()
 }
 
 function nextLevel() {
@@ -103,6 +115,7 @@ function steer(dir: Dir) {
   const opp: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' }
   if (opp[dir] === ray.dir) return // no 180° flips
   ray = { ...ray, dir }
+  if (!hasSteered) { hasSteered = true; refreshHint() }
 }
 
 function togglePause() {
@@ -113,7 +126,7 @@ function togglePause() {
     hint.textContent = 'Paused — press P to resume'
   } else {
     hideOverlay()
-    hint.textContent = '← → ↑ ↓ steer · R restart · N next level · P pause'
+    refreshHint()
   }
 }
 

@@ -8,6 +8,7 @@ export interface ScoreState {
   streak: number; // consecutive prisms hit without a fail/break
   bestStreak: number;
   multiplier: number; // 1 + floor(streak/5)
+  prismPoints: number; // streak-scaled points from cleared prisms
   total: number;
   failed: boolean;
   failedReason: 'wall' | 'goal' | 'out' | null;
@@ -21,6 +22,7 @@ export function createScore(): ScoreState {
     streak: 0,
     bestStreak: 0,
     multiplier: 1,
+    prismPoints: 0,
     total: 0,
     failed: false,
     failedReason: null,
@@ -48,12 +50,17 @@ export function updateScore(
   const dy = ray.pos.y - prevPos.y;
   const dist = Math.hypot(dx, dy);
   const prismEvents = events.filter((e) => e.type === 'prism').length;
-  const streak = score.streak + prismEvents;
+  let streak = score.streak;
+  let prismPoints = score.prismPoints;
+  for (let i = 0; i < prismEvents; i++) {
+    prismPoints += scoreForPrism(streak);
+    streak++;
+  }
   const bestStreak = Math.max(score.bestStreak, streak);
   const multiplier = multiplierFor(streak);
   const distance = score.distance + dist;
   const prismsCleared = score.prismsCleared + prismEvents;
-  const total = Math.floor(distance * 2) + prismsCleared * 10 * multiplier;
+  const total = Math.floor(distance * 2) + prismPoints;
 
   let failed: boolean = score.failed;
   let finished: boolean = score.finished;
@@ -68,6 +75,7 @@ export function updateScore(
     streak,
     bestStreak,
     multiplier,
+    prismPoints,
     total,
     failed,
     failedReason,
@@ -99,12 +107,17 @@ export function applyBranchEvents(
   reachedGoal: boolean,
 ): ScoreState {
   if (score.failed || score.finished) return score;
-  const streak = score.streak + prismEvents;
+  let streak = score.streak;
+  let prismPoints = score.prismPoints;
+  for (let i = 0; i < prismEvents; i++) {
+    prismPoints += scoreForPrism(streak);
+    streak++;
+  }
   const bestStreak = Math.max(score.bestStreak, streak);
   const multiplier = multiplierFor(streak);
   const distance = score.distance + dist;
   const prismsCleared = score.prismsCleared + prismEvents;
   const goalBonus = reachedGoal ? 50 : 0;
-  const total = Math.floor(distance * 2) + prismsCleared * 10 * multiplier + goalBonus;
-  return { ...score, distance, prismsCleared, streak, bestStreak, multiplier, total };
+  const total = Math.floor(distance * 2) + prismPoints + goalBonus;
+  return { ...score, distance, prismsCleared, streak, bestStreak, multiplier, prismPoints, total };
 }

@@ -21,7 +21,7 @@ Open the printed local URL in a browser.
 - **P / Escape** — pause / resume.
 - **N** — advance to the next level after clearing one.
 - The beam bends at prisms: **triangle** (90° bend), **mirror** (reflects), **lens** (focuses/widens), **splitter** (forks the beam). Walls and dead-ends end the run.
-- Score comes from distance traveled + prisms cleared + streak multiplier (streaks of uninterrupted light raise the multiplier).
+- Score comes from distance traveled + prisms cleared, where each cleared prism is scored at its own streak (10 × (1 + floor(streak/5)) points per prism), so streaks of uninterrupted light raise the per-prism payout.
 - Each level ramps speed and prism density. The URL hash (`#seed=…&level=…`) makes a run shareable and reproducible — paste it into a new tab to replay it.
 
 ## Project layout
