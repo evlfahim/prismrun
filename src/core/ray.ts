@@ -21,19 +21,44 @@ export interface Prism {
   orientation?: '/' | '\\';
 }
 
+export interface Level {
+  width: number;
+  height: number;
+  start: Vec2;
+  goal: Vec2;
+  prisms: Prism[];
+  walls: Vec2[];
+}
+
 export interface RayState {
-  pos: Vec2;
+  pos: Vec2; // float grid coords (cell units)
   dir: Dir;
   speed: number; // cells per second
   alive: boolean;
+  // number of prisms hit (cleared)
+  prismsHit: number;
 }
+
+export type RayEvent =
+  | { type: 'prism'; prism: Prism; dirs: Dir[] }
+  | { type: 'wall'; cell: Vec2 }
+  | { type: 'goal'; cell: Vec2 }
+  | { type: 'out'; cell: Vec2 };
 
 export function createRay(x: number, y: number, dir: Dir, speed = 4): RayState {
-  return { pos: { x, y }, dir, speed, alive: true };
+  return { pos: { x: x + 0.5, y: y + 0.5 }, dir, speed, alive: true, prismsHit: 0 };
 }
 
-// Bend rules: triangle bends 90° (down if coming from above, else right),
-// mirror reflects, lens keeps direction (focus handled later), splitter forks.
+export function cellKey(x: number, y: number): string {
+  return `${x},${y}`;
+}
+
+export function cellOf(pos: Vec2): Vec2 {
+  return { x: Math.floor(pos.x), y: Math.floor(pos.y) };
+}
+
+// Bend rules: triangle bends 90°, mirror reflects, lens keeps direction,
+// splitter forks (returns original + perpendicular).
 export function bendDir(dir: Dir, prism: Prism): Dir[] {
   switch (prism.kind) {
     case 'triangle':
@@ -77,4 +102,88 @@ export function stepRay(ray: RayState, dt: number): RayState {
     ...ray,
     pos: { x: ray.pos.x + v.x * ray.speed * dt, y: ray.pos.y + v.y * ray.speed * dt },
   };
+}
+
+// Grid-aware stepping: advances the ray, detects prism/wall/goal collisions
+// and applies bending rules. Returns the (possibly new) ray plus events.
+export function stepRayGrid(
+  ray: RayState,
+  level: Level,
+  dt: number,
+): { ray: RayState; events: RayEvent[] } {
+  if (!ray.alive) return { ray, events: [] };
+
+  const prismMap = new Map(level.prisms.map((p) => [cellKey(p.x, p.y), p]));
+  const wallSet = new Set(level.walls.map((w) => cellKey(w.x, w.y)));
+
+  const events: RayEvent[] = [];
+  let cur = { ...ray, pos: { ...ray.pos } };
+  const v = DIR_VEC[cur.dir];
+  const dist = cur.speed * dt;
+  const target = { x: cur.pos.x + v.x * dist, y: cur.pos.y + v.y * dist };
+
+  // Walk cell-by-cell from current cell to target cell.
+  const startCell = cellOf(cur.pos);
+  const endCell = cellOf(target);
+  const steps = Math.max(Math.abs(endCell.x - startCell.x), Math.abs(endCell.y - startCell.y));
+
+  let cell = startCell;
+  let pos = { ...cur.pos };
+  let dir = cur.dir;
+  let alive = cur.alive;
+  let prismsHit = cur.prismsHit;
+
+  const cellDist = dist / Math.max(1, steps);
+  for (let i = 0; i < steps; i++) {
+    // advance to the boundary between cell and nextCell
+    // advance toward target
+    pos = { x: pos.x + v.x * cellDist, y: pos.y + v.y * cellDist };
+    cell = cellOf(pos);
+    const key = cellKey(cell.x, cell.y);
+
+    if (cell.x < 0 || cell.y < 0 || cell.x >= level.width || cell.y >= level.height) {
+      alive = false;
+      events.push({ type: 'out', cell: { ...cell } });
+      return { ray: { ...cur, pos, dir, alive, prismsHit }, events };
+    }
+    if (wallSet.has(key)) {
+      alive = false;
+      events.push({ type: 'wall', cell: { ...cell } });
+      return { ray: { ...cur, pos, dir, alive, prismsHit }, events };
+    }
+    if (cell.x === level.goal.x && cell.y === level.goal.y) {
+      alive = false;
+      events.push({ type: 'goal', cell: { ...cell } });
+      return { ray: { ...cur, pos, dir, alive, prismsHit }, events };
+    }
+    const prism = prismMap.get(key);
+    if (prism) {
+      const dirs = bendDir(dir, prism);
+      events.push({ type: 'prism', prism, dirs });
+      prismsHit++;
+      // bend the ray: snap to cell center and change direction
+      pos = { x: cell.x + 0.5, y: cell.y + 0.5 };
+      dir = dirs[0];
+      // remaining distance after bend: recompute
+      const remaining = Math.max(0, dist - cellDist * (i + 1));
+      const nv = DIR_VEC[dir];
+      pos = { x: pos.x + nv.x * remaining, y: pos.y + nv.y * remaining };
+      // re-check goal/wall at new position
+      const end = cellOf(pos);
+      const ekey = cellKey(end.x, end.y);
+      if (end.x < 0 || end.y < 0 || end.x >= level.width || end.y >= level.height) {
+        alive = false;
+        events.push({ type: 'out', cell: { ...end } });
+      } else if (wallSet.has(ekey)) {
+        alive = false;
+        events.push({ type: 'wall', cell: { ...end } });
+      } else if (end.x === level.goal.x && end.y === level.goal.y) {
+        alive = false;
+        events.push({ type: 'goal', cell: { ...end } });
+      }
+      return { ray: { ...cur, pos, dir, alive, prismsHit }, events };
+    }
+  }
+
+  return { ray: { ...cur, pos: target, dir, alive, prismsHit }, events };
 }

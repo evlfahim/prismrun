@@ -1,1 +1,3 @@
 - 2026-12-01 04:36 Step 1 done: Scaffolded Vite vanilla-ts project into repo root (prismrun), restored original .gitignore, renamed package to prismrun, installed dependencies and vitest (^5.1.2), added test scripts, verified `npm run build` succeeds.
+- 2026-12-01 04:37 Step 2 done: Added framework-free ray simulation core (src/core/ray.ts: Vec2, Dir, Prism types, createRay, stepRay, bendDir with triangle/mirror/lens/splitter rules) and a Vitest smoke test (test/ray.test.ts, 5 tests). `npm test` passes (5/5).
+- 2026-12-01 04:40 Step 3 done: Ray-stepping core in src/core/ray.ts — createRay (cell-centered start), stepRay (free-flight), stepRayGrid (grid-aware: prism collision + bending, wall/goal/out-of-bounds detection, prismsHit counter, RayEvent stream). 9 tests pass.
