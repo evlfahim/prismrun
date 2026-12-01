@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { generateLevel, mulberry32, levelSpeed } from '../src/core/level';
+import { generateLevel, mulberry32, levelSpeed, levelDensity, levelWallCount } from '../src/core/level';
 
 describe('level generator', () => {
   it('is deterministic for a given seed and level', () => {
@@ -70,5 +70,71 @@ describe('level progression', () => {
     const low = generateLevel({ seed: 11, level: 1 });
     const high = generateLevel({ seed: 11, level: 6 });
     expect(high.walls.length).toBeGreaterThan(low.walls.length);
+  });
+});
+
+describe('level gen determinism (extended)', () => {
+  it('same seed+level across many iterations is identical', () => {
+    for (let i = 0; i < 5; i++) {
+      const a = generateLevel({ seed: 1234, level: 4 });
+      const b = generateLevel({ seed: 1234, level: 4 });
+      expect(a).toEqual(b);
+    }
+  });
+
+  it('different levels differ for same seed', () => {
+    const a = generateLevel({ seed: 77, level: 1 });
+    const b = generateLevel({ seed: 77, level: 2 });
+    expect(JSON.stringify(a)).not.toBe(JSON.stringify(b));
+  });
+
+  it('start and goal are on the middle row', () => {
+    const lvl = generateLevel({ seed: 3, level: 2 });
+    expect(lvl.start.y).toBe(Math.floor(lvl.height / 2));
+    expect(lvl.goal.y).toBe(Math.floor(lvl.height / 2));
+    expect(lvl.start.x).toBe(0);
+    expect(lvl.goal.x).toBe(lvl.width - 1);
+  });
+
+  it('prisms and walls are inside bounds', () => {
+    const lvl = generateLevel({ seed: 55, level: 8 });
+    for (const p of lvl.prisms) {
+      expect(p.x).toBeGreaterThanOrEqual(0);
+      expect(p.x).toBeLessThan(lvl.width);
+      expect(p.y).toBeGreaterThanOrEqual(0);
+      expect(p.y).toBeLessThan(lvl.height);
+    }
+    for (const w of lvl.walls) {
+      expect(w.x).toBeGreaterThanOrEqual(0);
+      expect(w.x).toBeLessThan(lvl.width);
+      expect(w.y).toBeGreaterThanOrEqual(0);
+      expect(w.y).toBeLessThan(lvl.height);
+    }
+  });
+
+  it('prism ids are unique', () => {
+    const lvl = generateLevel({ seed: 9, level: 4 });
+    const ids = new Set(lvl.prisms.map((p) => p.id));
+    expect(ids.size).toBe(lvl.prisms.length);
+  });
+
+  it('start and goal cells are not occupied by prisms/walls', () => {
+    const lvl = generateLevel({ seed: 21, level: 3 });
+    const keys = new Set([...lvl.prisms.map((p) => `${p.x},${p.y}`), ...lvl.walls.map((w) => `${w.x},${w.y}`)]);
+    expect(keys.has(`${lvl.start.x},${lvl.start.y}`)).toBe(false);
+    expect(keys.has(`${lvl.goal.x},${lvl.goal.y}`)).toBe(false);
+  });
+
+  it('levelSpeed increases monotonically', () => {
+    expect(levelSpeed(1)).toBeLessThan(levelSpeed(2));
+    expect(levelSpeed(2)).toBeLessThan(levelSpeed(3));
+  });
+
+  it('levelDensity is capped at 0.30', () => {
+    expect(levelDensity(100)).toBeLessThanOrEqual(0.30);
+  });
+
+  it('levelWallCount is capped at 10', () => {
+    expect(levelWallCount(100)).toBeLessThanOrEqual(10);
   });
 });

@@ -36,5 +36,5 @@ Core engine (ray simulation, level generation, scoring) lives in a framework-fre
 - [x] 8. Add URL-hash seeding so a run is shareable and reproducible
 - [x] 9. Add level progression: speed ramp and denser prisms per level
 - [x] 10. Add pause, restart, and game-over overlay with score summary
-- [ ] 11. Write unit tests for ray bending, level gen determinism, and scoring
+- [x] 11. Write unit tests for ray bending, level gen determinism, and scoring
 - [ ] 12. Add README: how to run locally, how to play, and how to wrap the core as a plugin
