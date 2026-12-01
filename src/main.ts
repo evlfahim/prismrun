@@ -1,12 +1,13 @@
 import './style.css'
 import { generateLevel, levelSpeed } from './core/level'
-import { createRay, stepRayGrid } from './core/ray'
+import { createRay, stepRayGrid, type Dir } from './core/ray'
 import { createScore, updateScore } from './core/score'
 import { Renderer } from './render/renderer'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
-app.innerHTML = `<canvas id="game"></canvas>`
+app.innerHTML = `<canvas id="game"></canvas><div id="hint">← → ↑ ↓ steer · R restart · P pause</div>`
 const canvas = document.getElementById('game') as HTMLCanvasElement
+const hint = document.getElementById('hint')!
 const renderer = new Renderer(canvas)
 
 const seed = 12345
@@ -20,6 +21,66 @@ let trail: { x: number; y: number }[] = [{ ...ray.pos }]
 let time = 0
 let last = performance.now()
 let running = true
+let paused = false
+let gameOver = false
+
+function reset() {
+  ray = createRay(level.start.x, level.start.y, 'right', speed)
+  score = createScore()
+  trail = [{ ...ray.pos }]
+  running = true
+  paused = false
+  gameOver = false
+  hint.textContent = '← → ↑ ↓ steer · R restart · P pause'
+}
+
+function steer(dir: Dir) {
+  if (!ray.alive || paused) return
+  // player steering: change direction if not reversing into itself
+  const opp: Record<Dir, Dir> = { up: 'down', down: 'up', left: 'right', right: 'left' }
+  if (opp[dir] === ray.dir) return // no 180° flips
+  ray = { ...ray, dir }
+}
+
+function togglePause() {
+  if (gameOver) return
+  paused = !paused
+  hint.textContent = paused ? 'Paused — press P to resume' : '← → ↑ ↓ steer · R restart · P pause'
+}
+
+function onKey(e: KeyboardEvent) {
+  const k = e.key
+  if (k === 'ArrowUp' || k === 'w' || k === 'W') { e.preventDefault(); steer('up') }
+  else if (k === 'ArrowDown' || k === 's' || k === 'S') { e.preventDefault(); steer('down') }
+  else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); steer('left') }
+  else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); steer('right') }
+  else if (k === 'r' || k === 'R' || k === 'Enter' || k === ' ') { reset() }
+  else if (k === 'p' || k === 'P' || k === 'Escape') { togglePause() }
+}
+window.addEventListener('keydown', onKey)
+
+// Touch: swipe to steer, tap to restart on fail.
+let touchStart: { x: number; y: number } | null = null
+canvas.addEventListener('touchstart', (e) => {
+  const t = e.changedTouches[0]
+  touchStart = { x: t.clientX, y: t.clientY }
+}, { passive: true })
+canvas.addEventListener('touchmove', (e) => {
+  if (!touchStart) return
+  const t = e.changedTouches[0]
+  const dx = t.clientX - touchStart.x
+  const dy = t.clientY - touchStart.y
+  if (Math.hypot(dx, dy) < 24) return
+  if (Math.abs(dx) > Math.abs(dy)) steer(dx > 0 ? 'right' : 'left')
+  else steer(dy > 0 ? 'down' : 'up')
+  touchStart = { x: t.clientX, y: t.clientY }
+}, { passive: true })
+canvas.addEventListener('touchend', () => {
+  if (gameOver) reset()
+})
+canvas.addEventListener('pointerdown', () => {
+  if (gameOver) reset()
+})
 
 function resize() {
   renderer.resize(window.innerWidth, window.innerHeight, level.width, level.height)
@@ -29,15 +90,24 @@ resize()
 
 function frame(now: number) {
   const dt = Math.min(0.05, (now - last) / 1000)
-  last = now; time += dt
-  if (running && ray.alive) {
-    const prev = { ...ray.pos }
-    const { ray: next, events } = stepRayGrid(ray, level, dt)
-    ray = next
-    score = updateScore(score, ray, prev, events)
-    trail.push({ ...ray.pos })
-    if (trail.length > 400) trail.shift()
-    if (!ray.alive) running = false
+  last = now
+  if (!paused) {
+    time += dt
+    if (running && ray.alive) {
+      const prev = { ...ray.pos }
+      const { ray: next, events } = stepRayGrid(ray, level, dt)
+      ray = next
+      score = updateScore(score, ray, prev, events)
+      trail.push({ ...ray.pos })
+      if (trail.length > 400) trail.shift()
+      if (!ray.alive) {
+        running = false
+        gameOver = true
+        hint.textContent = score.finished
+          ? `Goal reached! Score ${score.total} — press R to restart`
+          : `Beam lost (${score.failedReason}) — press R to restart`
+      }
+    }
   }
   renderer.render({ level, ray, trail, score, levelIndex, speed, time })
   requestAnimationFrame(frame)

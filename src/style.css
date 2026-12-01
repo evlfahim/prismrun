@@ -3,3 +3,4 @@
 html, body, #app { margin: 0; padding: 0; height: 100%; background: #0b0e1a; overflow: hidden; }
 #app { display: flex; align-items: center; justify-content: center; }
 canvas { display: block; touch-action: none; }
+#hint { position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); color: #8b93b0; font: 12px system-ui; pointer-events: none; background: rgba(10,12,24,0.6); padding: 4px 12px; border-radius: 999px; }
