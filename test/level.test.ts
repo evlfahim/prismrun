@@ -52,3 +52,23 @@ describe('level generator', () => {
     for (let i = 0; i < 10; i++) expect(r1()).toBe(r2());
   });
 });
+
+describe('level progression', () => {
+  it('density and wall count grow with level', async () => {
+    const { levelDensity, levelWallCount } = await import('../src/core/level');
+    expect(levelDensity(5)).toBeGreaterThan(levelDensity(1));
+    expect(levelWallCount(5)).toBeGreaterThan(levelWallCount(1));
+  });
+
+  it('higher levels have more prisms', () => {
+    const low = generateLevel({ seed: 11, level: 1 });
+    const high = generateLevel({ seed: 11, level: 6 });
+    expect(high.prisms.length).toBeGreaterThan(low.prisms.length);
+  });
+
+  it('higher levels have more walls', () => {
+    const low = generateLevel({ seed: 11, level: 1 });
+    const high = generateLevel({ seed: 11, level: 6 });
+    expect(high.walls.length).toBeGreaterThan(low.walls.length);
+  });
+});

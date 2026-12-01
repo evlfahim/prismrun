@@ -6,22 +6,22 @@ import { parseHashSeed, formatHashSeed } from './core/seed'
 import { Renderer } from './render/renderer'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
-app.innerHTML = `<canvas id="game"></canvas><div id="hint">← → ↑ ↓ steer · R restart · P pause</div>`
+app.innerHTML = `<canvas id="game"></canvas><div id="hint">← → ↑ ↓ steer · R restart · N next level · P pause</div>`
 const canvas = document.getElementById('game') as HTMLCanvasElement
 const hint = document.getElementById('hint')!
 const renderer = new Renderer(canvas)
 
 const parsed = parseHashSeed(window.location.hash)
 const seed = parsed?.seed ?? 12345
-const levelIndex = parsed?.level ?? 1
+let levelIndex = parsed?.level ?? 1
 
 function syncHash() {
   const h = formatHashSeed(seed, levelIndex)
   if (window.location.hash !== h) history.replaceState(null, '', h)
 }
 syncHash()
-const level = generateLevel({ seed, level: levelIndex })
-const speed = levelSpeed(levelIndex)
+let level = generateLevel({ seed, level: levelIndex })
+let speed = levelSpeed(levelIndex)
 
 let ray = createRay(level.start.x, level.start.y, 'right', speed)
 let score = createScore()
@@ -39,7 +39,15 @@ function reset() {
   running = true
   paused = false
   gameOver = false
-  hint.textContent = '← → ↑ ↓ steer · R restart · P pause'
+  hint.textContent = '← → ↑ ↓ steer · R restart · N next level · P pause'
+}
+
+function nextLevel() {
+  levelIndex += 1
+  level = generateLevel({ seed, level: levelIndex })
+  speed = levelSpeed(levelIndex)
+  syncHash()
+  reset()
 }
 
 function steer(dir: Dir) {
@@ -53,7 +61,7 @@ function steer(dir: Dir) {
 function togglePause() {
   if (gameOver) return
   paused = !paused
-  hint.textContent = paused ? 'Paused — press P to resume' : '← → ↑ ↓ steer · R restart · P pause'
+  hint.textContent = paused ? 'Paused — press P to resume' : '← → ↑ ↓ steer · R restart · N next level · P pause'
 }
 
 function onKey(e: KeyboardEvent) {
@@ -63,6 +71,7 @@ function onKey(e: KeyboardEvent) {
   else if (k === 'ArrowLeft' || k === 'a' || k === 'A') { e.preventDefault(); steer('left') }
   else if (k === 'ArrowRight' || k === 'd' || k === 'D') { e.preventDefault(); steer('right') }
   else if (k === 'r' || k === 'R' || k === 'Enter' || k === ' ') { reset() }
+  else if (k === 'n' || k === 'N') { if (gameOver && score.finished) nextLevel() }
   else if (k === 'p' || k === 'P' || k === 'Escape') { togglePause() }
 }
 window.addEventListener('keydown', onKey)
@@ -111,9 +120,11 @@ function frame(now: number) {
       if (!ray.alive) {
         running = false
         gameOver = true
-        hint.textContent = score.finished
-          ? `Goal reached! Score ${score.total} — press R to restart`
-          : `Beam lost (${score.failedReason}) — press R to restart`
+        if (score.finished) {
+          hint.textContent = `Level ${levelIndex} clear! Score ${score.total} — press N for next level`
+        } else {
+          hint.textContent = `Beam lost (${score.failedReason}) — press R to restart`
+        }
       }
     }
   }
@@ -126,3 +137,4 @@ window.addEventListener('hashchange', () => {
   const p = parseHashSeed(window.location.hash)
   if (p && (p.seed !== seed || p.level !== levelIndex)) window.location.reload()
 })
+

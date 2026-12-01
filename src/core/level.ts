@@ -34,7 +34,7 @@ export function generateLevel(opts: LevelOptions): Level {
   const occupied = new Set<string>([cellKey(start.x, start.y), cellKey(goal.x, goal.y)]);
 
   // Walls: sparse, avoid start/goal rows near edges.
-  const wallCount = Math.min(6, 2 + Math.floor(level * 0.8));
+  const wallCount = levelWallCount(level);
   const walls: Vec2[] = [];
   let guard = 0;
   while (walls.length < wallCount && guard++ < 500) {
@@ -50,7 +50,7 @@ export function generateLevel(opts: LevelOptions): Level {
   }
 
   // Prisms: density grows with level.
-  const density = Math.min(0.22, 0.08 + level * 0.02);
+  const density = levelDensity(level);
   const target = Math.floor(width * height * density);
   const prisms: Prism[] = [];
   guard = 0;
@@ -69,6 +69,14 @@ export function generateLevel(opts: LevelOptions): Level {
   return { width, height, start, goal, prisms, walls };
 }
 
+export function levelDensity(level: number): number {
+  return Math.min(0.30, 0.08 + level * 0.02);
+}
+
 export function levelSpeed(level: number): number {
   return 4 + (level - 1) * 0.6;
+}
+
+export function levelWallCount(level: number): number {
+  return Math.min(10, 2 + Math.floor(level * 0.8));
 }
