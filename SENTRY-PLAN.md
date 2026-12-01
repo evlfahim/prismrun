@@ -26,7 +26,7 @@ TypeScript + Vite + Canvas 2D (plain web, no paid services); core logic in a fra
 Core engine (ray simulation, level generation, scoring) lives in a framework-free TypeScript module with no DOM dependencies; wrap it as a plugin by importing the engine and rendering it inside any host (e.g., a game engine, a docs site, or a runner app) with a thin canvas/DOM adapter
 
 ## Steps
-- [ ] 1. npm create vite@latest prismrun -- --template vanilla-ts; install vitest
+- [x] 1. npm create vite@latest prismrun -- --template vanilla-ts; install vitest
 - [ ] 2. Add Vitest and a smoke test for the ray simulation module
 - [ ] 3. Implement ray-stepping core: position, direction, speed, prism collision and bending rules
 - [ ] 4. Implement level generator: seeded layout of prisms, mirrors, lenses, walls, and goal
