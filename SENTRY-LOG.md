@@ -1,0 +1,1 @@
+- 2026-12-01 04:36 Step 1 done: Scaffolded Vite vanilla-ts project into repo root (prismrun), restored original .gitignore, renamed package to prismrun, installed dependencies and vitest (^5.1.2), added test scripts, verified `npm run build` succeeds.

@@ -27,7 +27,7 @@ Core engine (ray simulation, level generation, scoring) lives in a framework-fre
 
 ## Steps
 - [x] 1. npm create vite@latest prismrun -- --template vanilla-ts; install vitest
-- [ ] 2. Add Vitest and a smoke test for the ray simulation module
+- [x] 2. Add Vitest and a smoke test for the ray simulation module
 - [ ] 3. Implement ray-stepping core: position, direction, speed, prism collision and bending rules
 - [ ] 4. Implement level generator: seeded layout of prisms, mirrors, lenses, walls, and goal
 - [ ] 5. Add scoring: distance, prisms cleared, streak multiplier, and fail detection
