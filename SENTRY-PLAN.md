@@ -33,7 +33,7 @@ Core engine (ray simulation, level generation, scoring) lives in a framework-fre
 - [x] 5. Add scoring: distance, prisms cleared, streak multiplier, and fail detection
 - [x] 6. Build the canvas renderer: beam trail, prisms, obstacles, goal, HUD
 - [x] 7. Wire input (arrow keys/touch) to steer the beam and restart on fail
-- [ ] 8. Add URL-hash seeding so a run is shareable and reproducible
+- [x] 8. Add URL-hash seeding so a run is shareable and reproducible
 - [ ] 9. Add level progression: speed ramp and denser prisms per level
 - [ ] 10. Add pause, restart, and game-over overlay with score summary
 - [ ] 11. Write unit tests for ray bending, level gen determinism, and scoring

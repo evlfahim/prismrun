@@ -2,6 +2,7 @@ import './style.css'
 import { generateLevel, levelSpeed } from './core/level'
 import { createRay, stepRayGrid, type Dir } from './core/ray'
 import { createScore, updateScore } from './core/score'
+import { parseHashSeed, formatHashSeed } from './core/seed'
 import { Renderer } from './render/renderer'
 
 const app = document.querySelector<HTMLDivElement>('#app')!
@@ -10,8 +11,15 @@ const canvas = document.getElementById('game') as HTMLCanvasElement
 const hint = document.getElementById('hint')!
 const renderer = new Renderer(canvas)
 
-const seed = 12345
-const levelIndex = 1
+const parsed = parseHashSeed(window.location.hash)
+const seed = parsed?.seed ?? 12345
+const levelIndex = parsed?.level ?? 1
+
+function syncHash() {
+  const h = formatHashSeed(seed, levelIndex)
+  if (window.location.hash !== h) history.replaceState(null, '', h)
+}
+syncHash()
 const level = generateLevel({ seed, level: levelIndex })
 const speed = levelSpeed(levelIndex)
 
@@ -113,3 +121,8 @@ function frame(now: number) {
   requestAnimationFrame(frame)
 }
 requestAnimationFrame(frame)
+
+window.addEventListener('hashchange', () => {
+  const p = parseHashSeed(window.location.hash)
+  if (p && (p.seed !== seed || p.level !== levelIndex)) window.location.reload()
+})
