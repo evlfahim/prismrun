@@ -193,3 +193,32 @@ describe('lens effect', () => {
     expect(next.speed).toBeCloseTo(4 * 1.3);
   });
 });
+
+describe('stepRayGrid start-cell and post-bend re-check', () => {
+  it('checks the starting cell for a prism', () => {
+    const lvl: Level = {
+      width: 10, height: 10, start: { x: 0, y: 0 }, goal: { x: 9, y: 0 },
+      prisms: [{ id: 't', kind: 'triangle', x: 0, y: 0 }], walls: [],
+    };
+    const ray = cr(0, 0, 'right', 4);
+    const { events, ray: next } = stepRayGrid(ray, lvl, 0.5);
+    expect(events.some((e) => e.type === 'prism')).toBe(true);
+    expect(next.prismsHit).toBe(1);
+    expect(next.dir).toBe('down');
+  });
+
+  it('re-checks prisms along the post-bend segment', () => {
+    const lvl: Level = {
+      width: 10, height: 10, start: { x: 0, y: 0 }, goal: { x: 9, y: 9 },
+      prisms: [
+        { id: 't', kind: 'triangle', x: 2, y: 0 },
+        { id: 'm', kind: 'mirror', x: 2, y: 2, orientation: '/' },
+      ],
+      walls: [],
+    };
+    const ray = cr(0, 0, 'right', 4);
+    const { events, ray: next } = stepRayGrid(ray, lvl, 1.5);
+    expect(events.filter((e) => e.type === 'prism').length).toBeGreaterThanOrEqual(2);
+    expect(next.prismsHit).toBeGreaterThanOrEqual(2);
+  });
+});

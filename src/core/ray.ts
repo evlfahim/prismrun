@@ -125,80 +125,97 @@ export function stepRayGrid(
   const wallSet = new Set(level.walls.map((w) => cellKey(w.x, w.y)));
 
   const events: RayEvent[] = [];
-  let cur = { ...ray, pos: { ...ray.pos } };
-  const v = DIR_VEC[cur.dir];
-  const dist = cur.speed * dt;
-  const target = { x: cur.pos.x + v.x * dist, y: cur.pos.y + v.y * dist };
+  let pos = { ...ray.pos };
+  let dir = ray.dir;
+  let alive: boolean = ray.alive;
+  let prismsHit = ray.prismsHit;
+  let width = ray.width ?? 1;
+  let speed = ray.speed;
 
-  // Walk cell-by-cell from current cell to target cell.
-  const startCell = cellOf(cur.pos);
-  const endCell = cellOf(target);
-  const steps = Math.max(Math.abs(endCell.x - startCell.x), Math.abs(endCell.y - startCell.y));
-
-  let cell = startCell;
-  let pos = { ...cur.pos };
-  let dir = cur.dir;
-  let alive = cur.alive;
-  let prismsHit = cur.prismsHit;
-
-  const cellDist = dist / Math.max(1, steps);
-  for (let i = 0; i < steps; i++) {
-    // advance to the boundary between cell and nextCell
-    // advance toward target
-    pos = { x: pos.x + v.x * cellDist, y: pos.y + v.y * cellDist };
-    cell = cellOf(pos);
-    const key = cellKey(cell.x, cell.y);
-
+  const checkCell = (cell: Vec2): boolean => {
     if (cell.x < 0 || cell.y < 0 || cell.x >= level.width || cell.y >= level.height) {
-      alive = false;
-      events.push({ type: 'out', cell: { ...cell } });
-      return { ray: { ...cur, pos, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
+      alive = false; events.push({ type: 'out', cell: { ...cell } }); return true;
     }
-    if (wallSet.has(key)) {
-      alive = false;
-      events.push({ type: 'wall', cell: { ...cell } });
-      return { ray: { ...cur, pos, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
-    }
+    const key = cellKey(cell.x, cell.y);
+    if (wallSet.has(key)) { alive = false; events.push({ type: 'wall', cell: { ...cell } }); return true; }
     if (cell.x === level.goal.x && cell.y === level.goal.y) {
-      alive = false;
-      events.push({ type: 'goal', cell: { ...cell } });
-      return { ray: { ...cur, pos, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
+      alive = false; events.push({ type: 'goal', cell: { ...cell } }); return true;
     }
-    const prism = prismMap.get(key);
-    if (prism) {
-      const dirs = bendDir(dir, prism);
-      events.push({ type: 'prism', prism, dirs });
-      prismsHit++;
-      const fx = lensEffect(prism);
-      if (fx) {
-        cur.width = (cur.width ?? 1) * fx.width;
-        cur.speed = cur.speed * fx.speed;
-      }
-      // bend the ray: snap to cell center and change direction
-      pos = { x: cell.x + 0.5, y: cell.y + 0.5 };
-      dir = dirs[0];
-      // remaining distance after bend: recompute
-      const remaining = Math.max(0, dist - cellDist * (i + 1));
-      const nv = DIR_VEC[dir];
-      pos = { x: pos.x + nv.x * remaining, y: pos.y + nv.y * remaining };
-      // re-check goal/wall at new position
-      const end = cellOf(pos);
-      const ekey = cellKey(end.x, end.y);
-      if (end.x < 0 || end.y < 0 || end.x >= level.width || end.y >= level.height) {
-        alive = false;
-        events.push({ type: 'out', cell: { ...end } });
-      } else if (wallSet.has(ekey)) {
-        alive = false;
-        events.push({ type: 'wall', cell: { ...end } });
-      } else if (end.x === level.goal.x && end.y === level.goal.y) {
-        alive = false;
-        events.push({ type: 'goal', cell: { ...end } });
-      }
-      return { ray: { ...cur, pos, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
-    }
+    return false;
+  };
+
+  const totalDist = speed * dt;
+  let remaining = totalDist;
+
+  // Check the starting cell first (ray may begin inside a prism/wall/goal).
+  const startCell = cellOf(pos);
+  if (checkCell(startCell)) {
+    return { ray: { ...ray, pos, dir, alive, prismsHit, width, speed }, events };
+  }
+  let prism = prismMap.get(cellKey(startCell.x, startCell.y));
+  if (prism) {
+    const dirs = bendDir(dir, prism);
+    events.push({ type: 'prism', prism, dirs });
+    prismsHit++;
+    const fx = lensEffect(prism);
+    if (fx) { width *= fx.width; speed *= fx.speed; }
+    pos = { x: startCell.x + 0.5, y: startCell.y + 0.5 };
+    dir = dirs[0];
+    // remaining distance after bend (full dist minus 0 since we snap to center)
+    remaining = totalDist;
   }
 
-  return { ray: { ...cur, pos: target, dir, alive, prismsHit, width: cur.width ?? 1 }, events };
+  // Walk along the ray, bending at prisms, until we've traveled totalDist or died.
+  let guard = 0;
+  while (remaining > 1e-9 && alive && guard++ < 64) {
+    const v = DIR_VEC[dir];
+    const next = { x: pos.x + v.x * remaining, y: pos.y + v.y * remaining };
+    const endCell = cellOf(next);
+
+    // find the nearest prism/wall/goal along the segment
+    // step cell-by-cell
+    const steps = Math.max(1, Math.abs(endCell.x - cellOf(pos).x) + Math.abs(endCell.y - cellOf(pos).y));
+    const stepLen = remaining / steps;
+    let hitPrism: Prism | null = null;
+    let hitCell: Vec2 | null = null;
+    let terminated = false;
+    for (let i = 1; i <= steps; i++) {
+      const p = { x: pos.x + v.x * stepLen * i, y: pos.y + v.y * stepLen * i };
+      const c = cellOf(p);
+      if (checkCell(c)) { terminated = true; hitCell = c; break; }
+      const pr = prismMap.get(cellKey(c.x, c.y));
+      if (pr) { hitPrism = pr; hitCell = c; break; }
+    }
+    if (terminated) {
+      pos = { x: pos.x + v.x * stepLen * (steps), y: pos.y + v.y * stepLen * (steps) };
+      // clamp pos to the terminating cell boundary-ish: keep as-is
+      pos = { x: pos.x, y: pos.y };
+      // recompute pos at the terminating cell center-ish: use last p
+      // (checkCell already pushed event)
+      return { ray: { ...ray, pos: hitCell ? { x: hitCell.x + 0.5, y: hitCell.y + 0.5 } : pos, dir, alive, prismsHit, width, speed }, events };
+    }
+    if (hitPrism && hitCell) {
+      // advance pos to prism center
+      // actually distance along dir:
+      const dx = (hitCell.x + 0.5) - pos.x;
+      const dy = (hitCell.y + 0.5) - pos.y;
+      const along = dx * v.x + dy * v.y;
+      pos = { x: hitCell.x + 0.5, y: hitCell.y + 0.5 };
+      remaining -= Math.max(0, along);
+      const dirs = bendDir(dir, hitPrism);
+      events.push({ type: 'prism', prism: hitPrism, dirs });
+      prismsHit++;
+      const fx = lensEffect(hitPrism);
+      if (fx) { width *= fx.width; speed *= fx.speed; }
+      dir = dirs[0];
+      continue;
+    }
+    // no prism/wall/goal in segment: move to target
+    pos = next;
+    remaining = 0;
+  }
+
+  return { ray: { ...ray, pos, dir, alive, prismsHit, width, speed }, events };
 }
 
 // Spawn a forked branch from a splitter prism event.
