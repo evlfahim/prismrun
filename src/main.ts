@@ -1,60 +1,45 @@
 import './style.css'
-import heroImg from './assets/hero.png'
-import typescriptLogo from './assets/typescript.svg'
-import viteLogo from './assets/vite.svg'
-import { setupCounter } from './counter.ts'
+import { generateLevel, levelSpeed } from './core/level'
+import { createRay, stepRayGrid } from './core/ray'
+import { createScore, updateScore } from './core/score'
+import { Renderer } from './render/renderer'
 
-document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
-<section id="center">
-  <div class="hero">
-    <img src="${heroImg}" class="base" width="170" height="179">
-    <img src="${typescriptLogo}" class="framework" alt="TypeScript logo"/>
-    <img src="${viteLogo}" class="vite" alt="Vite logo" />
-  </div>
-  <div>
-    <h1>Get started</h1>
-    <p>Edit <code>src/main.ts</code> and save to test <code>HMR</code></p>
-  </div>
-  <button id="counter" type="button" class="counter"></button>
-</section>
+const app = document.querySelector<HTMLDivElement>('#app')!
+app.innerHTML = `<canvas id="game"></canvas>`
+const canvas = document.getElementById('game') as HTMLCanvasElement
+const renderer = new Renderer(canvas)
 
-<div class="ticks"></div>
+const seed = 12345
+const levelIndex = 1
+const level = generateLevel({ seed, level: levelIndex })
+const speed = levelSpeed(levelIndex)
 
-<section id="next-steps">
-  <div id="docs">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#documentation-icon"></use></svg>
-    <h2>Documentation</h2>
-    <p>Your questions, answered</p>
-    <ul>
-      <li>
-        <a href="https://vite.dev/" target="_blank">
-          <img class="logo" src="${viteLogo}" alt="" />
-          Explore Vite
-        </a>
-      </li>
-      <li>
-        <a href="https://www.typescriptlang.org" target="_blank">
-          <img class="button-icon" src="${typescriptLogo}" alt="">
-          Learn more
-        </a>
-      </li>
-    </ul>
-  </div>
-  <div id="social">
-    <svg class="icon" role="presentation" aria-hidden="true"><use href="/icons.svg#social-icon"></use></svg>
-    <h2>Connect with us</h2>
-    <p>Join the Vite community</p>
-    <ul>
-      <li><a href="https://github.com/vitejs/vite" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#github-icon"></use></svg>GitHub</a></li>
-      <li><a href="https://chat.vite.dev/" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#discord-icon"></use></svg>Discord</a></li>
-      <li><a href="https://x.com/vite_js" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#x-icon"></use></svg>X.com</a></li>
-      <li><a href="https://bsky.app/profile/vite.dev" target="_blank"><svg class="button-icon" role="presentation" aria-hidden="true"><use href="/icons.svg#bluesky-icon"></use></svg>Bluesky</a></li>
-    </ul>
-  </div>
-</section>
+let ray = createRay(level.start.x, level.start.y, 'right', speed)
+let score = createScore()
+let trail: { x: number; y: number }[] = [{ ...ray.pos }]
+let time = 0
+let last = performance.now()
+let running = true
 
-<div class="ticks"></div>
-<section id="spacer"></section>
-`
+function resize() {
+  renderer.resize(window.innerWidth, window.innerHeight, level.width, level.height)
+}
+window.addEventListener('resize', resize)
+resize()
 
-setupCounter(document.querySelector<HTMLButtonElement>('#counter')!)
+function frame(now: number) {
+  const dt = Math.min(0.05, (now - last) / 1000)
+  last = now; time += dt
+  if (running && ray.alive) {
+    const prev = { ...ray.pos }
+    const { ray: next, events } = stepRayGrid(ray, level, dt)
+    ray = next
+    score = updateScore(score, ray, prev, events)
+    trail.push({ ...ray.pos })
+    if (trail.length > 400) trail.shift()
+    if (!ray.alive) running = false
+  }
+  renderer.render({ level, ray, trail, score, levelIndex, speed, time })
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
